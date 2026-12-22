@@ -10,4 +10,4 @@ Run `npm ci` and `npm run verify`, then upload this branch's worktree with:
 railway up . --path-as-root --project b3ce842c-00b1-4322-a160-74d7c04fe696 --environment b5a25f67-54b8-40df-a05f-acf2e308dfa3 --service f94451c8-c99c-418a-af78-559a8ef902bd --detach
 ```
 
-The packed library includes RedM, Palworld, Satisfactory, Vintage Story, DayZ, Don't Starve Together, and Valheim. Factorio remains a documented support boundary rather than a registered profile. API input normalization honors the registry's fixed query-port strategy for Palworld and Don't Starve Together.
+The packed library includes RedM, Satisfactory, Vintage Story, DayZ, Don't Starve Together, and Valheim. Factorio and Palworld remain documented support boundaries rather than registered profiles. API input normalization honors the registry's fixed query-port strategy for games such as ARK: Survival Evolved and Don't Starve Together.

@@ -72,7 +72,7 @@ describe("hosted query input", () => {
   });
 
   it.each([
-    ["palworld", 27_015],
+    ["ark-survival-evolved", 27_015],
     ["dst", 27_016],
   ])("keeps %s's independent query port when the game port changes", (game, queryPort) => {
     const input = parseQueryInput(JSON.stringify({ game, host: "play.example.com", port: 65_535 }));
