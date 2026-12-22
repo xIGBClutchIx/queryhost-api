@@ -9,6 +9,7 @@ import type {
   GamesResponse,
   HealthResponse,
   HostedDetectResponse,
+  HostedQueryInput,
   HostedQueryResponse,
   QueryExecutor,
   QueryStreamLine,
@@ -203,6 +204,26 @@ describe("portable HTTP API", () => {
     const second = await request();
     expect(second.headers.get("x-queryhost-cache")).toBe("hit");
     expect(executor).toHaveBeenCalledOnce();
+  });
+
+  it("passes no port to the library when the caller omits it", async () => {
+    const executor = vi.fn((_input: HostedQueryInput) => Promise.resolve(successfulResult()));
+    const { baseUrl } = await start(executor);
+    const query = (body: string): Promise<Response> =>
+      fetch(`${baseUrl}/query`, { method: "POST", headers: authorizedHeaders(), body });
+
+    expect((await query('{"game":"minecraft-java","host":"mc.example.com"}')).status).toBe(200);
+    const omitted = executor.mock.calls[0]?.[0];
+    expect(omitted).toMatchObject({ game: "minecraft-java", host: "mc.example.com" });
+    expect(omitted).not.toHaveProperty("port");
+    expect(omitted).not.toHaveProperty("queryPort");
+
+    // An explicit default port is a different request: it must not reuse the SRV-capable result.
+    const explicit = await query('{"game":"minecraft-java","host":"mc.example.com","port":25565}');
+    expect(explicit.headers.get("x-queryhost-cache")).toBe("miss");
+    expect(executor).toHaveBeenCalledTimes(2);
+    expect(executor.mock.calls[1]?.[0]).toMatchObject({ port: 25_565 });
+    expect(executor.mock.calls[1]?.[0]).not.toHaveProperty("queryPort");
   });
 
   it("streams source progress as NDJSON when the caller asks for it", async () => {

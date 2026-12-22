@@ -42,6 +42,37 @@ describe("query service", () => {
     expect(service.snapshot().capacity.rate.startsInWindow).toBe(1);
   });
 
+  it("never coalesces a port-omitted query with an explicit default, but limits both per host", async () => {
+    const executions: Array<ReturnType<typeof deferred<QueryResult>>> = [];
+    const executor = vi.fn((): Promise<QueryResult> => {
+      const execution = deferred<QueryResult>();
+      executions.push(execution);
+      return execution.promise;
+    });
+    const service = new QueryService(testConfig(), executor);
+    const omitted: HostedQueryInput = {
+      game: "minecraft-java",
+      host: "mc.example.com",
+      mode: "full",
+      timeoutMs: 5_000,
+    };
+    const explicit: HostedQueryInput = { ...omitted, port: 25_565 };
+
+    const first = service.execute(omitted);
+    const second = service.execute(explicit);
+    // One destination slot: the explicit query waits for the same host instead of sharing a run.
+    expect(executor).toHaveBeenCalledOnce();
+    expect(service.snapshot().capacity.queued).toBe(1);
+
+    executions[0]?.resolve(successfulResult());
+    await expect(first).resolves.toMatchObject({ cache: { status: "miss" } });
+    await vi.waitFor(() => {
+      expect(executor).toHaveBeenCalledTimes(2);
+    });
+    executions[1]?.resolve(successfulResult());
+    await expect(second).resolves.toMatchObject({ cache: { status: "miss" } });
+  });
+
   it("fans live progress out to every caller sharing the run", async () => {
     const execution = deferred<QueryResult>();
     let report: ((event: QuerySourceEvent) => void) | undefined;

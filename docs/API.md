@@ -15,7 +15,7 @@ Request fields:
 | `mode`      | `summary` or `full` | no       | Defaults to `full`                             |
 | `timeoutMs` | integer             | no       | 1 through 5,000; defaults to 5,000             |
 
-`port` is required when `game` is `a2s`. For that generic profile it is the actual A2S query destination and `queryPort` must be omitted. Named profiles keep their registry defaults and separate query-port conventions.
+`port` is required when `game` is `a2s`. For that generic profile it is the actual A2S query destination and `queryPort` must be omitted. Named profiles keep their registry defaults and separate query-port conventions. An omitted `port` or `queryPort` is passed to the library as omitted, so it applies its own defaults and discovery; for `minecraft-java` that includes the SRV lookup an explicit port disables. A request that omits a port and one that names the default port are cached and coalesced separately, but both count against the same destination limit for the host's conventional query port.
 
 Unknown fields, compressed bodies, non-JSON bodies, and bodies over the configured byte limit are rejected before query execution. A structurally accepted query returns HTTP `200` with the library result, including normal query failures. Hosted metadata appears in `cache` and in the `x-queryhost-cache` and `Age` headers.
 

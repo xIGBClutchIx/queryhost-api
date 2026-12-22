@@ -2,9 +2,10 @@ import {
   canonicalGameId,
   getGameDefinition,
   isGameInputId,
-  type GameId,
+  resolveQueryPort,
   type GameInputId,
   type QueryMode,
+  type QueryPortInput,
 } from "queryhost";
 
 import type { HostedDetectInput, HostedQueryInput } from "../contracts.js";
@@ -114,27 +115,15 @@ function queryMode(value: JsonValue | undefined): QueryMode {
   return value;
 }
 
-function effectiveQueryPort(
-  game: GameId,
-  port: number,
-  explicitQueryPort: number | undefined,
-): number {
-  if (explicitQueryPort !== undefined) {
-    return explicitQueryPort;
-  }
-  const definition = getGameDefinition(game);
-  if (definition.defaultPort === undefined) {
-    return port;
-  }
-  if (definition.queryPortStrategy === "fixed" && definition.defaultQueryPort !== undefined) {
-    return definition.defaultQueryPort;
-  }
-  const offset = (definition.defaultQueryPort ?? definition.defaultPort) - definition.defaultPort;
-  const derived = port + offset;
-  if (derived < 1 || derived > 65_535) {
-    throw new QueryInputError("The derived query port is outside the valid port range.");
-  }
-  return derived;
+/**
+ * The caller's ports exactly as supplied. An omitted port stays omitted so the library can apply
+ * its own discovery, such as Minecraft Java SRV lookup, which an explicit default port disables.
+ */
+function suppliedPorts(input: HostedQueryInput): QueryPortInput {
+  return {
+    ...(input.port === undefined ? {} : { port: input.port }),
+    ...(input.queryPort === undefined ? {} : { queryPort: input.queryPort }),
+  };
 }
 
 /** Parses, validates, and canonicalizes one hosted query request. */
@@ -152,16 +141,18 @@ export function parseQueryInput(text: string): HostedQueryInput {
   if (game === "a2s" && explicitQueryPort !== undefined) {
     throw new QueryInputError("Use port as the query destination for generic A2S queries.");
   }
-  const port = suppliedPort ?? definition.defaultPort;
-  if (port === undefined) {
-    throw new QueryInputError("The selected game profile has no default port.");
+  const ports: QueryPortInput = {
+    ...(suppliedPort === undefined ? {} : { port: suppliedPort }),
+    ...(explicitQueryPort === undefined ? {} : { queryPort: explicitQueryPort }),
+  };
+  if (resolveQueryPort(game, ports) === undefined) {
+    throw new QueryInputError("The derived query port is outside the valid port range.");
   }
 
   return {
     game,
     host: normalizedHost(body["host"]),
-    port,
-    queryPort: effectiveQueryPort(game, port, explicitQueryPort),
+    ...ports,
     mode: queryMode(body["mode"]),
     timeoutMs:
       optionalInteger(body["timeoutMs"], "timeoutMs", 1, MAX_HOSTED_TIMEOUT_MS) ??
@@ -208,13 +199,21 @@ export function queryCacheKey(input: HostedQueryInput): string {
     CACHE_SCHEMA,
     input.game,
     input.host,
-    input.port,
-    input.queryPort,
+    // `null` marks an omitted port: the library may resolve it differently from an explicit
+    // default (Minecraft Java SRV), so the two never share a result.
+    input.port ?? null,
+    input.queryPort ?? null,
     input.mode,
   ]);
 }
 
-/** Groups protocol work that reaches the same resolved game-query destination. */
+/**
+ * Groups protocol work that reaches the same resolved game-query destination. A port-omitted
+ * query is charged to the host's conventional query port, so it shares that destination's limit
+ * with explicit-port queries even when the library later follows an SRV record.
+ */
 export function queryDestinationKey(input: HostedQueryInput): string {
-  return `${input.host}:${input.queryPort}`;
+  // `parseQueryInput` rejects inputs that resolve to no port; the fallback only keeps the key total.
+  const queryPort = resolveQueryPort(input.game, suppliedPorts(input)) ?? "default";
+  return `${input.host}:${queryPort}`;
 }

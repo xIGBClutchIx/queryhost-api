@@ -13,8 +13,10 @@ import type {
 export interface HostedQueryInput extends QueryInput<GameId> {
   readonly game: GameId;
   readonly host: string;
-  readonly port: number;
-  readonly queryPort: number;
+  /** Game port as the caller supplied it; omitted lets the library apply defaults and SRV. */
+  readonly port?: number;
+  /** Query port as the caller supplied it; omitted lets the library derive it. */
+  readonly queryPort?: number;
   readonly mode: QueryMode;
   readonly timeoutMs: number;
 }
