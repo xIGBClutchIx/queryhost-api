@@ -225,6 +225,10 @@ jobs:
           merge_when_ready() {
             local number="$1" pr head files status file verify comments review
             local deployments deployment sha state api_sha api_pin head_pin head_lock tip merged
+            # A new major version changes the public contract and may need code changes, so the
+            # bot opens its pull request for CI but leaves the merge to a person.
+            [ "${FROM%%.*}" = "${TO%%.*}" ] \
+              || hold "queryhost $TO is a new major version after $FROM, so it needs a person."
             # Only the single pull request endpoint reports whether it is mergeable.
             pr="$(gh api "repos/$GH_REPO/pulls/$number")"
             head="$(jq -r .head.sha <<< "$pr")"
