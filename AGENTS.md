@@ -24,4 +24,8 @@ Cross-project decisions and their rationale live in `C:\Users\camer\repos\queryh
 
 Run `npm run verify`. Add focused tests for contract, cache, coalescing, capacity, and lifecycle changes. Push, deploy, publish, or expose domains only when the current request authorizes that action. Prepare and verify the requested work first; ask once if authorization or the destination remains unresolved.
 
+Do not add AI attribution to commits or pull requests: no `Co-Authored-By: Claude` trailer, no "Generated with Claude Code" text, and no claude.ai session link.
+
+In cloud sessions, author commits as the repository owner with `git commit --author="Cameron Weaver (Clutch) <975065+xIGBClutchIx@users.noreply.github.com>"`. Leave the committer unchanged so the session's commit signature stays verified. A Claude-authored commit makes GitHub add a `Co-authored-by: Claude` line on squash merge.
+
 Keep this file operational. Put API contracts in `docs/API.md` and deployment procedures in `docs/Operations.md`.
